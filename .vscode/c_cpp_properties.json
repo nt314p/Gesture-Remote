@@ -5,8 +5,8 @@
             "includePath": [
                 "${workspaceFolder}/**",
                 "C:\\Program Files (x86)\\IAR Systems\\Embedded Workbench 8.3\\8051\\inc\\**",
-                "C:\\Program Files (x86)\\Texas Instruments\\BLE-CC254x-1.5.0.16\\Components\\**",
-                "C:\\Program Files (x86)\\Texas Instruments\\BLE-CC254x-1.5.0.16\\Projects\\ble\\**"
+                "C:\\Program Files (x86)\\Texas Instruments\\BLE-CC254x-1.5.2.0\\Components\\**",
+                "C:\\Program Files (x86)\\Texas Instruments\\BLE-CC254x-1.5.2.0\\Projects\\ble\\**"
             ],
             "defines": [
                 "_DEBUG",
@@ -18,7 +18,8 @@
                 "__sfr=",
                 "__no_init=",
                 "__interrupt=",
-                "@="
+                "@=",
+                "POWER_SAVING"
             ],
             "cStandard": "c17",
             "intelliSenseMode": "windows-msvc-x64",

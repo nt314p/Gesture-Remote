@@ -14,8 +14,11 @@ TOOLKIT_DIR = "C:/PROGRA~2/IARSYS~1/EMBEDD~1.3/8051"
 RUNTIME_TYPE = "clib"
 RUNTIME_LIB = "cl-pli-blxd-1e16x01.r51"
 
-BLE_SDK_DIR = "C:/PROGRA~2/TEXASI~1/BLE-CC254x-1.5.0.16"
+BLE_SDK_DIR = "C:/PROGRA~2/TEXASI~1/BLE-CC254x-1.5.2.0"
 LD_CONFIG = "ti_51ew_cc2540b.xcl"
+# -D?B=F0                       // B register location
+# -D?IE=A8                      // Interrupt Enable register location
+# -D?IP=A9                      // Interrupt Priority register location
 
 BLE_LIBS = [
     f"{BLE_SDK_DIR}/Projects/ble/Libraries/CC2541DB/bin/CC2541_BLE_peri.lib",
@@ -27,6 +30,12 @@ LIB_SRC_DIRS = f'''\
 {BLE_SDK_DIR}/Projects/ble/Profiles/GATT
 {BLE_SDK_DIR}/Components/osal/common
 '''
+
+# for any library.c files that cannot be found via header pattern,
+# and it is a smaller headache to include the file rather than the dir
+LIB_SRC_FILES = [
+    f"{BLE_SDK_DIR}/Components/hal/target/CC2540EB/hal_startup.c"
+]
 
 INCLUDE_DIRS = f'''\
 {TOOLKIT_DIR}/inc
@@ -55,7 +64,11 @@ INCLUDE_DIRS = f'''\
 {BLE_SDK_DIR}/Projects/ble/Profiles/HidDev/CC254x
 {BLE_SDK_DIR}/Projects/ble/Profiles/Batt/CC254x
 {BLE_SDK_DIR}/Projects/ble/Profiles/ScanParam/CC254x
-'''
+{BLE_SDK_DIR}/Projects/ble/Profiles/SimpleProfile
+{BLE_SDK_DIR}/Projects/ble/Profiles/SimpleProfile/CC254x
+{BLE_SDK_DIR}/Projects/ble/Profiles/Keys
+{BLE_SDK_DIR}/Projects/ble/Profiles/Keys/CC254x
+'''.splitlines()
 
 ICCFLAGS = f'''\
 -Ohz
@@ -67,7 +80,7 @@ ICCFLAGS = f'''\
 --calling_convention=xdata_reentrant
 -f{BLE_SDK_DIR}/Projects/ble/config/buildComponents.cfg
 -fbuildConfig.cfg
---nr_virtual_regs=8
+--nr_virtual_regs=16
 --place_constants=data_rom
 --warnings_affect_exit_code'''
 
@@ -77,44 +90,47 @@ HALNODEBUG
 OSAL_CBTIMER_NUM_TASKS=1
 HAL_AES_DMA=TRUE
 HAL_DMA=TRUE
-xPOWER_SAVING
-xPLUS_BROADCASTER
-HAL_LCD=FALSE
-HAL_LED=TRUE
-CC2541_MINIDK
-DC_DC_P0_7
-GAP_CHAR_CFG_MAX=6
-HAL_UART=TRUE
-HAL_UART_ISR=2
-HAL_UART_DMA=FALSE'''
+NO_HAL_KEY_P0_ISR
+POWER_SAVING
+xPLUS_BROADCASTER'''
 
+#GAP_CHAR_CFG_MAX=6
+#HAL_UART=TRUE
+#HAL_UART_ISR=2
+#HAL_UART_DMA=FALSE'''
+
+# changed PDATA_STACK_SIZE from 0x80 to 0x00
 LDFLAGS = f'''\
--o {BIN_DIR}/{TARGET}.hex
--Fintel-extended
+-Ointel-extended={BIN_DIR}/{TARGET}.hex
 -D_NR_OF_BANKS=0x07
 -D_CODEBANK_START=0x8000
 -D_CODEBANK_END=0xFFFF
--D_NR_OF_VIRTUAL_REGISTERS=8
--D?PBANK=0xA0
+-D_NR_OF_VIRTUAL_REGISTERS=10
+-D?PBANK=0x93
 -D?CBANK=0x9F
 -D?CBANK_MASK=0xFF
 -D_IDATA_STACK_SIZE=0xC0
--D_PDATA_STACK_SIZE=0x80
+-D_PDATA_STACK_SIZE=0x00
 -D_XDATA_STACK_SIZE=0x280
 -D_XDATA_HEAP_SIZE=0xFF
 -D_FAR_HEAP_SIZE=0xFFF
 -D_HUGE_HEAP_SIZE=0xFFF
--D_EXTENDED_STACK_START=0x9B
--D_EXTENDED_STACK_SIZE=0x3FF
+-D_FAR22_HEAP_SIZE=0xFFF
+-D_EXTENDED_STACK_START=0
+-D_EXTENDED_STACK_SIZE=0
+-e_large_write=_formatted_write
+-e_large_read=_formatted_read
 -e?BCALL_FF=?BCALL
 -e?BRET_FF=?BRET
 -e?BDISPATCH_FF=?BDISPATCH
+-s __program_start
+-rt
+{TOOLKIT_DIR}/lib/{RUNTIME_TYPE}/{RUNTIME_LIB}
 -f {BLE_SDK_DIR}/Projects/ble/common/cc2540/{LD_CONFIG}
 -l {BUILD_DIR}/{TARGET}.map
 -xmsn
 '''
 
-INCLUDE_DIRS = INCLUDE_DIRS.splitlines()
 INCLUDE_DIRS.append(SRC_DIR)
 
 ICCFLAGS = ICCFLAGS.splitlines()
@@ -127,7 +143,7 @@ for symbol in SYMBOLS.splitlines():
     ICCFLAGS.append(f"-D{symbol}")
 
 compile_command = [ ICC ] + ICCFLAGS
-link_command = [ LD, f"{TOOLKIT_DIR}/lib/{RUNTIME_TYPE}/{RUNTIME_LIB}" ] + LDFLAGS
+link_command = [ LD ] + LDFLAGS
 
 def get_sources():
     '''
@@ -144,7 +160,7 @@ def get_sources():
             if file.endswith(".c"):
                 sources.append(os.path.join(d, file))
 
-    return sources
+    return sources + LIB_SRC_FILES
 
 def clean():
     '''
@@ -184,15 +200,16 @@ def get_object_files(source_files):
     object files.
     '''
     objects = []
-    for file in marked_sources:
+    for file in source_files:
         file_name = get_file_name(file)
         objects.append(f"{os.path.join(BUILD_DIR, file_name)}.r51")
 
     return objects
 
-PREAMBLE_END = "dition 10.40\n "
-
 def build_file(command_stem, source_file):
+    
+    PREAMBLE_END = "dition 10.40\n "
+
     file_name = get_file_name(source_file)
     dependency_file = f"{os.path.join(BUILD_DIR, file_name)}.d"
     command = command_stem + [ 
@@ -209,15 +226,27 @@ def build_file(command_stem, source_file):
     if PREAMBLE_END in result.stdout:
         output = result.stdout.split(PREAMBLE_END)[1] # remove preamble
     else:
-        output = result.stdout
+        output = result.stdout        
         
     print(output) 
     print(result.stderr)
+
+    if "Errors: none" not in output:
+        return None
 
     f = open(dependency_file, "r")
     dependencies = f.read().splitlines()
     f.close()
     return dependencies
+
+def EnsureDirectoryExists(directory):
+    if not os.path.exists(directory):
+        os.makedirs(directory)
+
+clean()
+
+EnsureDirectoryExists(BUILD_DIR)
+EnsureDirectoryExists(BIN_DIR)
 
 sources = get_sources()
 
@@ -228,6 +257,10 @@ for s in sources:
 while len(sources) > 0:
     source = sources.pop()
     dependencies = build_file(compile_command, source)
+
+    if dependencies is None:
+        print("Build error, quitting")
+        exit()
 
     for file in dependencies:
         if not file.endswith(".h"):
@@ -249,8 +282,12 @@ while len(sources) > 0:
 
 objects = get_object_files(marked_sources)
 
-result = subprocess.run(" ".join(link_command + objects + BLE_LIBS), shell=True, text=True, capture_output=True)
+result = subprocess.run(" ".join(link_command + BLE_LIBS + objects), shell=True, text=True, capture_output=True)
 print(result.stdout)
 print(result.stderr)
+
+if "Errors: none" not in result.stdout:
+    print("Link error, quitting")
+    exit()
 
 subprocess.run(["hex2bin", f"{BIN_DIR}/{TARGET}.hex"])
