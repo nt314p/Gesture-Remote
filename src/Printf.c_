@@ -1,6 +1,5 @@
 #include "stdarg.h"
 #include "hal_uart.h"
-#include <string.h>
 #include "hal_types.h"
 
 static void sendByte(unsigned char byte) {

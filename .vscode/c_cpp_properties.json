@@ -4,20 +4,29 @@
             "name": "Win32",
             "includePath": [
                 "${workspaceFolder}/**",
+                "${workspaceFolder}/.vscode/",
                 "C:\\Program Files (x86)\\IAR Systems\\Embedded Workbench 8.3\\8051\\inc\\**",
                 "C:\\Program Files (x86)\\Texas Instruments\\BLE-CC254x-1.5.2.0\\Components\\**",
                 "C:\\Program Files (x86)\\Texas Instruments\\BLE-CC254x-1.5.2.0\\Projects\\ble\\**"
+            ],
+            "forcedInclude": [
+                "C:\\Program Files (x86)\\Texas Instruments\\BLE-CC254x-1.5.2.0\\Components\\hal\\target\\CC2540EB\\hal_types.h",
+                "C:\\Program Files (x86)\\Texas Instruments\\BLE-CC254x-1.5.2.0\\Components\\ble\\include\\gatt.h"
             ],
             "defines": [
                 "_DEBUG",
                 "UNICODE",
                 "_UNICODE",
-                "__IAR_SYSTEMS_ICC__",
+                "__KEIL__",
+                //"__IAR_SYSTEMS_ICC__",
                 "CC2541",
                 "HAL_UART_ISR=2",
                 "__sfr=",
                 "__no_init=",
                 "__interrupt=",
+                "__data=",
+                "__xdata=",
+                "__root=",
                 "@=",
                 "POWER_SAVING"
             ],

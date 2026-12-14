@@ -10,9 +10,9 @@
 #include "gapgattserver.h"
 #include "gattservapp.h"
 #include "gapbondmgr.h"
-#include "battservice.h"
 #include "hiddev.h"
 #include "hidkbmservice.h"
+#include "battservice.h"
 #include "hal_types.h"
 #include "hal_uart.h"
 
@@ -107,10 +107,11 @@ void puts(uint8* str, uint16 length)
 #endif
 }
 
+// There may be some kind of hardware issue since sometimes the UART becomes garbled
 void UartCallback(uint8 port, uint8 event)
 {
     uint8 buffer[64];
-    uint8 readLength = 0;
+    uint16 readLength = 0;
 
     switch (event)
     {
@@ -120,7 +121,10 @@ void UartCallback(uint8 port, uint8 event)
     {
         readLength = Hal_UART_RxBufLen(port);
         HalUARTRead(port, buffer, readLength);
-        HalUARTWrite(port, buffer, readLength);
+        HalUARTWrite(port, buffer, readLength); // Echo
+
+        // uint8 message[] = "Timeout\n";
+        // HalUARTWrite(HAL_UART_PORT_1, message, sizeof(message) - 1);
         
         // uint8 newline = '\n';
         // uint8 str[] = "Beep?";
@@ -153,12 +157,12 @@ void UartInit()
 {
     halUARTCfg_t uartConfig; // TODO: does this need to be global?
     uartConfig.configured = TRUE;
-    uartConfig.baudRate = HAL_UART_BR_57600;
+    uartConfig.baudRate = HAL_UART_BR_38400;
     uartConfig.flowControl = HAL_UART_FLOW_OFF;
+    uartConfig.idleTimeout = 2000; // Timeout in ms for the callback
     uartConfig.flowControlThreshold = 0;
     uartConfig.rx.maxBufSize = 20;
     uartConfig.tx.maxBufSize = 128;
-    uartConfig.idleTimeout = 25; // Timeout in ms?? to callback with the idle timeout event
     uartConfig.intEnable = TRUE;
     uartConfig.callBackFunc = (halUARTCBack_t)UartCallback;
 
@@ -176,8 +180,8 @@ void GestureRemote_Init(uint8 task_id)
 
     gestureRemoteTaskId = task_id;
 
-    uint8 message[] = {'P', 'e', 'e', 'p', '\n'};
-    HalUARTWrite(HAL_UART_PORT_1, message, 5);
+    // uint8 message[] = {'P', 'e', 'e', 'p', '\n'};
+    // HalUARTWrite(HAL_UART_PORT_1, message, 5);
 
     /*
     // Setup GAP ()
@@ -259,7 +263,7 @@ uint16 GestureRemote_ProcessEvent(uint8 task_id, uint16 events)
         // Called when device starts
        // puts("Device initialized\n", 19);
 
-        osal_start_reload_timer(gestureRemoteTaskId, PERIODIC_EVENT, 100);
+        osal_start_reload_timer(gestureRemoteTaskId, PERIODIC_EVENT, 1000);
 
         return (events ^ DEVICE_INIT_EVENT);
     }

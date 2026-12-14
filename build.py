@@ -84,19 +84,20 @@ ICCFLAGS = f'''\
 --place_constants=data_rom
 --warnings_affect_exit_code'''
 
-SYMBOLS = '''\
-INT_HEAP_LEN=3072
-HALNODEBUG
-OSAL_CBTIMER_NUM_TASKS=1
-HAL_AES_DMA=TRUE
-HAL_DMA=TRUE
-NO_HAL_KEY_P0_ISR
-POWER_SAVING
-xPLUS_BROADCASTER'''
+SYMBOLS = [
+    "INT_HEAP_LEN=3072",
+    "HALNODEBUG",
+    "OSAL_CBTIMER_NUM_TASKS=1",
+    "HAL_AES_DMA=TRUE",
+    "HAL_DMA=TRUE",
+    "NO_HAL_KEY_P0_ISR",
+    "POWER_SAVING",
+    "xPLUS_BROADCASTER",
+    "HAL_UART=TRUE", # enable UART
+    "HAL_UART_ISR=2",
+]
 
 #GAP_CHAR_CFG_MAX=6
-#HAL_UART=TRUE
-#HAL_UART_ISR=2
 #HAL_UART_DMA=FALSE'''
 
 # changed PDATA_STACK_SIZE from 0x80 to 0x00
@@ -139,7 +140,7 @@ LDFLAGS = LDFLAGS.splitlines()
 for directory in INCLUDE_DIRS:
     ICCFLAGS.append(f"-I{directory}")
 
-for symbol in SYMBOLS.splitlines():
+for symbol in SYMBOLS:
     ICCFLAGS.append(f"-D{symbol}")
 
 compile_command = [ ICC ] + ICCFLAGS
