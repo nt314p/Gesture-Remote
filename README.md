@@ -1,4 +1,4 @@
-The Gesture Remove is a Bluetooth input device based on the HM-11/CC2541 chip.
+The Gesture Remote is a Bluetooth input device based on the HM-11/CC2541 chip.
 
 It converts rotation of the device into mouse movement.
 
