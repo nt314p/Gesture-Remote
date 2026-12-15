@@ -11,6 +11,10 @@
 #define MOUSE_BUTTON_MIDDLE 1 << 2
 #define MOUSE_BUTTON_RIGHT 1 << 1
 
+// TODO: Implement a queue to hold input reports to send
+// See https://github.com/rampadc/cc254x-hidKbdM/blob/master/Source/KBD_Report.c for an example
+// To find HID codes for characters, see Ch 10, https://usb.org/sites/default/files/hut1_3_0.pdf
+
 static void InputMouse(uint8 buttons, int8 dx, int8 dy, int8 dz)
 {
     uint8 buf[HID_MOUSE_IN_RPT_LEN];

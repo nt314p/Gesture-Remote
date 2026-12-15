@@ -82,7 +82,7 @@ ICCFLAGS = f'''\
 -fbuildConfig.cfg
 --nr_virtual_regs=16
 --place_constants=data_rom
---warnings_affect_exit_code'''
+--warnings_affect_exit_code'''.splitlines()
 
 SYMBOLS = [
     "INT_HEAP_LEN=3072",
@@ -130,12 +130,9 @@ LDFLAGS = f'''\
 -f {BLE_SDK_DIR}/Projects/ble/common/cc2540/{LD_CONFIG}
 -l {BUILD_DIR}/{TARGET}.map
 -xmsn
-'''
+'''.splitlines()
 
 INCLUDE_DIRS.append(SRC_DIR)
-
-ICCFLAGS = ICCFLAGS.splitlines()
-LDFLAGS = LDFLAGS.splitlines()
 
 for directory in INCLUDE_DIRS:
     ICCFLAGS.append(f"-I{directory}")

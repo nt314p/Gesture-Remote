@@ -15,14 +15,15 @@
 #include "battservice.h"
 #include "hal_types.h"
 #include "hal_uart.h"
+#include "input.h"
 
 #define DEVICE_INIT_EVENT 1 << 0
 #define PERIODIC_EVENT 1 << 1
 
 #define DEVICE_NAME "Gesture Remote"
-#define HID_IDLE_TIMEOUT_MS 60000
+#define HID_IDLE_TIMEOUT_MS 0 // 0 ms for no timeout
 
-static uint8 deviceName[GAP_DEVICE_NAME_LEN] = DEVICE_NAME;
+static CONST uint8 deviceName[GAP_DEVICE_NAME_LEN] = DEVICE_NAME;
 
 uint8 gestureRemoteTaskId;
 
@@ -54,7 +55,7 @@ static uint8 advertisingData[] =
     0x03,   // length of this data
     GAP_ADTYPE_APPEARANCE,
     LO_UINT16(GAP_APPEARE_HID_KEYBOARD),
-    HI_UINT16(GAP_APPEARE_HID_MOUSE),
+    HI_UINT16(GAP_APPEARE_HID_KEYBOARD),
 
     // service UUIDs
     0x05,   // length of this data
@@ -72,42 +73,26 @@ static hidDevCfg_t hidDevCfg =
     HID_KBD_FLAGS
 };
 
-static uint8 hidKbdMouseRptCB(uint8 id, uint8 type, uint16 uuid,
-    uint8 oper, uint8* pLen, uint8* pData);
-static void hidKbdMouseEvtCB(uint8 evt);
+static uint8 hidKbdMouseRptCB(uint8 id, uint8 type, uint16 uuid, uint8 oper, uint8* pLen, uint8* pData)
+{
+    return SUCCESS;
+}
+
+static void hidKbdMouseEvtCB(uint8 evt)
+{
+    return;
+}
 
 static hidDevCB_t hidDevCallbacks =
 {
-    NULL,//hidKbdMouseRptCB,
-    NULL,//hidKbdMouseEvtCB,
+    hidKbdMouseRptCB,
+    hidKbdMouseEvtCB,
     NULL
 };
 
-// // Returns the length of a null terminated string
-// uint16 strlen(uint8* str)
-// {
-//     if (str == NULL) return 0; // Probably not necessary
-
-//     uint16 len = 0;
-//     while (str[len] != 0)
-//     {
-//         len++;
-//     }
-
-//     return len;
-// }
-
-// Outputs a string to UART
-void puts(uint8* str, uint16 length)
-{
-#if (HAL_UART_ISR == 1)
-    HalUARTWrite(HAL_UART_PORT_0, str, length);
-#else
-    HalUARTWrite(HAL_UART_PORT_1, str, length);
-#endif
-}
-
 // There may be some kind of hardware issue since sometimes the UART becomes garbled
+// Edit: Doing too much stuff inside the callback can cause garbling. Possibly nested interrupts
+// Edit: Somehow building and uploading again will fix the issue?
 void UartCallback(uint8 port, uint8 event)
 {
     uint8 buffer[64];
@@ -116,29 +101,27 @@ void UartCallback(uint8 port, uint8 event)
     switch (event)
     {
     case HAL_UART_RX_FULL:
-    case HAL_UART_RX_ABOUT_FULL:
+    {
+        uint8 message[] = "RX Full\n";
+        HalUARTWrite(HAL_UART_PORT_1, message, sizeof(message) - 1);
+        break;
+    }
+    case HAL_UART_RX_ABOUT_FULL: 
+    {
+        uint8 message[] = "RX About Full\n";
+        HalUARTWrite(HAL_UART_PORT_1, message, sizeof(message) - 1);
+        break;
+    }
     case HAL_UART_RX_TIMEOUT:
     {
         readLength = Hal_UART_RxBufLen(port);
-        HalUARTRead(port, buffer, readLength);
-        HalUARTWrite(port, buffer, readLength); // Echo
 
-        // uint8 message[] = "Timeout\n";
-        // HalUARTWrite(HAL_UART_PORT_1, message, sizeof(message) - 1);
-        
-        // uint8 newline = '\n';
-        // uint8 str[] = "Beep?";
-        // uint8 str2[] = "Keep?";
+        // if (readLength == 0) break;
 
-        // HalUARTWrite(port, str, 5);
-        // HalUARTWrite(port, &newline, 1);
-        // HalUARTWrite(port, "Meep?", 5);
-        // HalUARTWrite(port, &newline, 1);
-        // HalUARTWrite(port, (uint8*) str2, 5);
-        // HalUARTWrite(port, &newline, 1);
-        
+        // HalUARTRead(port, buffer, readLength);
+        // HalUARTWrite(port, buffer, readLength); // Echo
         break;
-    }
+    } 
     case HAL_UART_TX_FULL:
     {
         break;
@@ -148,20 +131,17 @@ void UartCallback(uint8 port, uint8 event)
         break;
     }
     }
-
-    //HalUARTWrite(port, buffer, readLength);
-    // Do something with buffer
 }
 
 void UartInit()
 {
-    halUARTCfg_t uartConfig; // TODO: does this need to be global?
+    halUARTCfg_t uartConfig;
     uartConfig.configured = TRUE;
     uartConfig.baudRate = HAL_UART_BR_38400;
     uartConfig.flowControl = HAL_UART_FLOW_OFF;
-    uartConfig.idleTimeout = 2000; // Timeout in ms for the callback
+    uartConfig.idleTimeout = 255; // Timeout in ms for the callback
     uartConfig.flowControlThreshold = 0;
-    uartConfig.rx.maxBufSize = 20;
+    uartConfig.rx.maxBufSize = 32;
     uartConfig.tx.maxBufSize = 128;
     uartConfig.intEnable = TRUE;
     uartConfig.callBackFunc = (halUARTCBack_t)UartCallback;
@@ -180,16 +160,12 @@ void GestureRemote_Init(uint8 task_id)
 
     gestureRemoteTaskId = task_id;
 
-    // uint8 message[] = {'P', 'e', 'e', 'p', '\n'};
-    // HalUARTWrite(HAL_UART_PORT_1, message, 5);
-
-    /*
     // Setup GAP ()
     GAP_SetParamValue(TGAP_CONN_PAUSE_PERIPHERAL, 6); // Pause 6 seconds (?)
 
     // Setup GAP role peripheral broadcaster
     uint8 enableAdvertising = TRUE;
-    uint16 advertOffTime = 0;
+    uint16 advertOffTime = 10;
 
     GAPRole_SetParameter(GAPROLE_ADVERT_ENABLED, sizeof(uint8), &enableAdvertising);
     GAPRole_SetParameter(GAPROLE_ADVERT_OFF_TIME, sizeof(uint16), &advertOffTime);
@@ -212,7 +188,7 @@ void GestureRemote_Init(uint8 task_id)
     GAPRole_SetParameter(GAPROLE_TIMEOUT_MULTIPLIER, sizeof(uint16), &connTimeoutMultiplier);
 
     // Set GATT server name attribute
-    GGS_SetParameter(GGS_DEVICE_NAME_ATT, GAP_DEVICE_NAME_LEN, deviceName);
+    GGS_SetParameter(GGS_DEVICE_NAME_ATT, GAP_DEVICE_NAME_LEN, (void*)deviceName);
 
     uint16 advInt = 160; // In units of 0.625 ms, 160 = 100 ms
 
@@ -222,9 +198,9 @@ void GestureRemote_Init(uint8 task_id)
     GAP_SetParamValue(TGAP_GEN_DISC_ADV_INT_MAX, advInt);
 
     // Setup the GAP Bond Manager
-    uint32 passkey = 802048;
+    uint32 passkey = 0; //802048;
     uint8 pairMode = GAPBOND_PAIRING_MODE_WAIT_FOR_REQ;
-    uint8 mitmProtection = TRUE;
+    uint8 mitmProtection = FALSE;
     uint8 ioCapabilities = GAPBOND_IO_CAP_NO_INPUT_NO_OUTPUT;
     uint8 enableBonding = TRUE;
     GAPBondMgr_SetParameter(GAPBOND_DEFAULT_PASSCODE, sizeof(uint32), &passkey);
@@ -236,14 +212,13 @@ void GestureRemote_Init(uint8 task_id)
     uint8 critical = 10; // Critical level at 10%
     Batt_SetParameter(BATT_PARAM_CRITICAL_LEVEL, sizeof(uint8), &critical);
 
-    GGS_AddService(GATT_ALL_SERVICES);
-    GATTServApp_AddService(GATT_ALL_SERVICES);
+    // GGS_AddService(GATT_ALL_SERVICES);
+    // GATTServApp_AddService(GATT_ALL_SERVICES);
 
     HidKbM_AddService();
     HidDev_Register(&hidDevCfg, &hidDevCallbacks);
 
     RegisterForKeys(gestureRemoteTaskId); // TODO: is this necessary?
-    */
 
     osal_set_event(gestureRemoteTaskId, DEVICE_INIT_EVENT);
 }
@@ -259,9 +234,8 @@ uint16 GestureRemote_ProcessEvent(uint8 task_id, uint16 events)
 
     if (events & DEVICE_INIT_EVENT)
     {
-
         // Called when device starts
-       // puts("Device initialized\n", 19);
+        // puts("Device initialized\n", 19);
 
         osal_start_reload_timer(gestureRemoteTaskId, PERIODIC_EVENT, 1000);
 
@@ -272,6 +246,16 @@ uint16 GestureRemote_ProcessEvent(uint8 task_id, uint16 events)
     {
         uint8 message[] = "Beep\n";
         HalUARTWrite(HAL_UART_PORT_1, message, 5);
+
+        uint16 readLength = Hal_UART_RxBufLen(HAL_UART_PORT_1);
+        uint8 buffer[64];
+
+        uint16 realReadLength = HalUARTRead(HAL_UART_PORT_1, buffer, readLength);
+
+        for (uint16 i = 0; i < realReadLength; i++)
+        {
+            InputKeyboard(buffer[i]);
+        }
 
         return (events ^ PERIODIC_EVENT);
     }
