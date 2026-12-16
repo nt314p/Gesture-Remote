@@ -69,6 +69,7 @@ INCLUDE_DIRS = f'''\
 {BLE_SDK_DIR}/Projects/ble/Profiles/Keys
 {BLE_SDK_DIR}/Projects/ble/Profiles/Keys/CC254x
 '''.splitlines()
+# {BLE_SDK_DIR}/Components/hal/target/CC2541ARC
 
 ICCFLAGS = f'''\
 -Ohz
@@ -95,6 +96,8 @@ SYMBOLS = [
     "xPLUS_BROADCASTER",
     "HAL_UART=TRUE", # enable UART
     "HAL_UART_ISR=2",
+    "HAL_I2C=TRUE", # enable I2C
+    "HAL_I2C_MASTER", # set device as central
 ]
 
 #GAP_CHAR_CFG_MAX=6

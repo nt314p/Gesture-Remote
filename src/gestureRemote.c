@@ -15,7 +15,9 @@
 #include "battservice.h"
 #include "hal_types.h"
 #include "hal_uart.h"
+#include "i2c_ex.h"
 #include "input.h"
+#include "mpu.h"
 
 #define DEVICE_INIT_EVENT 1 << 0
 #define PERIODIC_EVENT 1 << 1
@@ -156,7 +158,10 @@ void UartInit()
 void GestureRemote_Init(uint8 task_id)
 {
     HalUARTInit();
+    HalI2CInit(i2cClock_267KHZ);
+
     UartInit();
+    //MPUSetup(MPU_GYRO_FS_SEL_1, MPU_ACCEL_FS_SEL_1);
 
     gestureRemoteTaskId = task_id;
 
@@ -223,6 +228,24 @@ void GestureRemote_Init(uint8 task_id)
     osal_set_event(gestureRemoteTaskId, DEVICE_INIT_EVENT);
 }
 
+void Print(uint16 value)
+{
+    uint8 buffer[6];
+    int index = 0;
+    int factor = 10000;
+    while (factor > 0)
+    {
+        uint16 x = value / factor;
+        buffer[index] = x + '0';
+        index++;
+        value -= x * factor;
+        factor /= 10;
+    }
+    buffer[index] = '\n';
+
+    HalUARTWrite(HAL_UART_PORT_1, buffer, index + 1);
+}
+
 uint16 GestureRemote_ProcessEvent(uint8 task_id, uint16 events)
 {
     if (events & SYS_EVENT_MSG)
@@ -247,15 +270,22 @@ uint16 GestureRemote_ProcessEvent(uint8 task_id, uint16 events)
         uint8 message[] = "Beep\n";
         HalUARTWrite(HAL_UART_PORT_1, message, 5);
 
-        uint16 readLength = Hal_UART_RxBufLen(HAL_UART_PORT_1);
-        uint8 buffer[64];
+        uint16 gyroData[3];
+        MPUReadGyro(gyroData);
 
-        uint16 realReadLength = HalUARTRead(HAL_UART_PORT_1, buffer, readLength);
+        Print(gyroData[0]);
+        Print(gyroData[1]);
+        Print(gyroData[2]);
 
-        for (uint16 i = 0; i < realReadLength; i++)
-        {
-            InputKeyboard(buffer[i]);
-        }
+        // uint16 readLength = Hal_UART_RxBufLen(HAL_UART_PORT_1);
+        // uint8 buffer[64];
+
+        // uint16 realReadLength = HalUARTRead(HAL_UART_PORT_1, buffer, readLength);
+
+        // for (uint16 i = 0; i < realReadLength; i++)
+        // {
+        //     InputKeyboard(buffer[i]);
+        // }
 
         return (events ^ PERIODIC_EVENT);
     }

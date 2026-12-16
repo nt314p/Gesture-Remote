@@ -28,7 +28,9 @@
                 "__xdata=",
                 "__root=",
                 "@=",
-                "POWER_SAVING"
+                "POWER_SAVING",
+                "HAL_I2C",
+                "HAL_I2C_MASTER"
             ],
             "cStandard": "c17",
             "intelliSenseMode": "windows-msvc-x64",
